@@ -1,0 +1,491 @@
+Entendido! Vou ajustar o código para que, ao tocar nos emojis, ele monte **apenas a sequência dos emojis** (ex: `👏🏻👏🏻💥🌟💯🎉`), sem textos, contadores ou descrições. 
+
+Assim, ao clicar em "Enviar para o Telegram" ou "Compartilhar (Android)", **somente a string de emojis** será enviada, exatamente como no modelo que você pediu.
+
+Aqui está o código completo e atualizado:
+
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sequenciador de Emojis Telegram</title>
+    <style>
+        :root {
+            --tg-blue: #2AABEE;
+            --tg-dark: #17212B;
+            --tg-bg: #F5F5F5;
+            --tg-card: #FFFFFF;
+            --tg-text: #000000;
+            --tg-gray: #707579;
+            --success: #4CAF50;
+            --warning: #FF9800;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--tg-bg);
+            color: var(--tg-text);
+            padding-bottom: 40px;
+        }
+
+        .header {
+            background-color: var(--tg-blue);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header h1 { font-size: 1.2rem; font-weight: 600; }
+        .header p { font-size: 0.85rem; opacity: 0.9; margin-top: 5px; }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 15px;
+        }
+
+        .reaction-section, .store-section, .download-section, .send-section {
+            background: var(--tg-card);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        .section-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: var(--tg-dark);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .emoji-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .emoji-btn {
+            background: var(--tg-bg);
+            border: 2px solid transparent;
+            border-radius: 12px;
+            font-size: 2rem;
+            padding: 10px 5px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            position: relative;
+            user-select: none;
+        }
+
+        .emoji-btn:hover { transform: scale(1.1); background: #E3F2FD; }
+        .emoji-btn:active { transform: scale(0.9); }
+        .emoji-btn.active { border-color: var(--tg-blue); background: #E3F2FD; }
+
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-50px) scale(1.5); opacity: 0; }
+        }
+
+        .floating-emoji {
+            position: absolute;
+            font-size: 1.5rem;
+            pointer-events: none;
+            animation: floatUp 0.8s ease-out forwards;
+            z-index: 50;
+        }
+
+        /* Painel de Envio (Apenas Emojis) */
+        .send-section {
+            border: 2px dashed var(--tg-blue);
+            background: #FAFAFA;
+            text-align: center;
+        }
+
+        .emoji-output {
+            background: var(--tg-card);
+            border: 1px solid #E0E0E0;
+            border-radius: 12px;
+            padding: 20px 15px;
+            margin-bottom: 15px;
+            font-size: 2.2rem; /* Emojis grandes */
+            line-height: 1.4;
+            min-height: 80px;
+            color: var(--tg-text);
+            word-wrap: break-word;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 2px;
+        }
+
+        .emoji-output.placeholder {
+            font-size: 1rem;
+            color: var(--tg-gray);
+        }
+
+        .send-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .send-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: transform 0.2s, opacity 0.2s;
+            color: white;
+        }
+
+        .send-btn:active { transform: scale(0.97); }
+        .send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        
+        .btn-telegram { background: var(--tg-blue); grid-column: span 2; }
+        .btn-android { background: var(--success); }
+        .btn-copy { background: var(--tg-dark); }
+        .btn-clear { background: #EF5350; grid-column: span 2; margin-top: 5px; font-size: 0.85rem; padding: 10px; }
+
+        .send-btn svg { width: 20px; height: 20px; fill: currentColor; }
+
+        /* Loja */
+        .store-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 15px;
+        }
+        @media (min-width: 480px) { .store-grid { grid-template-columns: repeat(2, 1fr); } }
+
+        .store-card {
+            border: 1px solid #E0E0E0;
+            border-radius: 12px;
+            padding: 15px;
+            text-align: center;
+            transition: transform 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+        .store-card:hover { transform: translateY(-3px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .store-card.free { border-color: var(--success); background: #F1F8E9; }
+        .store-card.promo { border-color: var(--warning); background: #FFF3E0; }
+
+        .badge {
+            position: absolute; top: 10px; right: 10px;
+            padding: 4px 8px; border-radius: 20px;
+            font-size: 0.7rem; font-weight: bold; color: white;
+        }
+        .badge.free { background: var(--success); }
+        .badge.promo { background: var(--warning); }
+        .badge.premium { background: var(--tg-blue); }
+
+        .store-icon { font-size: 2.5rem; margin-bottom: 10px; }
+        .store-title { font-weight: 600; margin-bottom: 5px; font-size: 0.95rem; }
+        .store-desc { font-size: 0.8rem; color: var(--tg-gray); margin-bottom: 10px; }
+
+        .store-btn {
+            background: var(--tg-blue); color: white; border: none;
+            padding: 8px 16px; border-radius: 8px; font-weight: 600;
+            cursor: pointer; width: 100%; font-size: 0.9rem;
+        }
+        .store-btn.free-btn { background: var(--success); }
+
+        /* Download */
+        .download-section {
+            background: linear-gradient(135deg, var(--tg-dark) 0%, #243442 100%);
+            text-align: center; color: white;
+        }
+        .download-title { font-size: 1.2rem; font-weight: 600; margin-bottom: 8px; }
+        .download-desc { font-size: 0.9rem; opacity: 0.8; margin-bottom: 20px; }
+        .download-buttons { display: flex; flex-direction: column; gap: 12px; }
+        @media (min-width: 480px) { .download-buttons { flex-direction: row; justify-content: center; } }
+
+        .dl-btn {
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+            padding: 14px 20px; border-radius: 12px; text-decoration: none;
+            font-weight: 600; font-size: 1rem; transition: transform 0.2s;
+        }
+        .dl-btn:active { transform: scale(0.98); }
+        .dl-android { background: #3DDC84; color: #000; }
+        .dl-telegram { background: var(--tg-blue); color: white; }
+        .dl-btn svg { width: 24px; height: 24px; fill: currentColor; }
+
+        .footer { text-align: center; padding: 20px; color: var(--tg-gray); font-size: 0.8rem; }
+
+        /* Toast */
+        .toast {
+            position: fixed; bottom: 30px; left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: rgba(0,0,0,0.85); color: white;
+            padding: 12px 24px; border-radius: 25px;
+            font-size: 0.9rem; opacity: 0;
+            transition: all 0.3s ease; z-index: 1000;
+            pointer-events: none; text-align: center; width: 90%; max-width: 400px;
+        }
+        .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    </style>
+</head>
+<body>
+
+    <header class="header">
+        <h1>⚡ Montador de Emojis</h1>
+        <p>Toque para montar e envie só os emojis</p>
+    </header>
+
+    <div class="container">
+        
+        <!-- Área de Reações -->
+        <section class="reaction-section">
+            <div class="section-title"><span>👆</span> Toque para adicionar à sequência</div>
+            <div class="emoji-grid" id="emojiGrid"></div>
+        </section>
+
+        <!-- Painel de Envio (Apenas Emojis) -->
+        <section class="send-section">
+            <div class="section-title"><span>📤</span> Sua Sequência</div>
+            
+            <div class="emoji-output placeholder" id="emojiOutput">
+                Toque nos emojis acima para começar...
+            </div>
+
+            <div class="send-buttons">
+                <button class="send-btn btn-telegram" id="btnTelegram" onclick="sendToTelegram()" disabled>
+                    <svg viewBox="0 0 24 24"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>
+                    Enviar para o Telegram
+                </button>
+                <button class="send-btn btn-android" id="btnAndroid" onclick="shareToAndroid()" disabled>
+                    <svg viewBox="0 0 24 24"><path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4482.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.4796 13.8532 8.195 12 8.195c-1.8532 0-3.5902.2846-5.1368.7547L4.8409 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589.3432 18.6617h23.3136c0-4.0028-2.3457-7.475-5.7753-9.3403"/></svg>
+                    Compartilhar (Android)
+                </button>
+                <button class="send-btn btn-copy" id="btnCopy" onclick="copyToClipboard()" disabled>
+                    <svg viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+                    Copiar
+                </button>
+                <button class="send-btn btn-clear" onclick="clearEmojis()">
+                    🗑️ Limpar Sequência
+                </button>
+            </div>
+        </section>
+
+        <!-- Área de Compras / Divulgações -->
+        <section class="store-section">
+            <div class="section-title"><span>🛒</span> Emojis, Compras & Divulgações</div>
+            <div class="store-grid">
+                <div class="store-card free">
+                    <span class="badge free">GRÁTIS</span>
+                    <div class="store-icon">🎁</div>
+                    <div class="store-title">Pacote Emoji Free</div>
+                    <div class="store-desc">100+ emojis estáticos para seu canal.</div>
+                    <button class="store-btn free-btn" onclick="showToast('Pacote Free adicionado ao Telegram!')">Baixar Grátis</button>
+                </div>
+                <div class="store-card promo">
+                    <span class="badge promo">PROMO</span>
+                    <div class="store-icon">📢</div>
+                    <div class="store-title">Divulgação Premium</div>
+                    <div class="store-desc">Destaque seu canal por 24h com emojis animados.</div>
+                    <button class="store-btn" onclick="showToast('Redirecionando para pagamento...')">Comprar R$ 9,90</button>
+                </div>
+                <div class="store-card">
+                    <span class="badge premium">TOP</span>
+                    <div class="store-icon">🌟</div>
+                    <div class="store-title">Emoji Animado Exclusivo</div>
+                    <div class="store-desc">Pacote VIP com reações em movimento 4K.</div>
+                    <button class="store-btn" onclick="showToast('Adicionado ao carrinho!')">Comprar R$ 4,90</button>
+                </div>
+                <div class="store-card free">
+                    <span class="badge free">FREE</span>
+                    <div class="store-icon">🛡️</div>
+                    <div class="store-title">Bot de Moderação</div>
+                    <div class="store-desc">Gerencie reações e spam no seu grupo.</div>
+                    <button class="store-btn free-btn" onclick="showToast('Bot iniciado no Telegram!')">Adicionar Bot</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Área de Download -->
+        <section class="download-section">
+            <div class="download-title">📲 Leve o App com você</div>
+            <div class="download-desc">Baixe o aplicativo nativo ou adicione ao seu Telegram.</div>
+            <div class="download-buttons">
+                <a href="#" class="dl-btn dl-android" onclick="downloadAndroid(event)">
+                    <svg viewBox="0 0 24 24"><path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4482.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.4796 13.8532 8.195 12 8.195c-1.8532 0-3.5902.2846-5.1368.7547L4.8409 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589.3432 18.6617h23.3136c0-4.0028-2.3457-7.475-5.7753-9.3403"/></svg>
+                    Baixar APK Android
+                </a>
+                <a href="https://t.me/SeuBotOuCanalAqui" target="_blank" class="dl-btn dl-telegram">
+                    <svg viewBox="0 0 24 24"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>
+                    Abrir no Telegram
+                </a>
+            </div>
+        </section>
+
+        <footer class="footer">
+            <p>© 2026 Emoji Reactions Pro. Não afiliado oficialmente ao Telegram.</p>
+        </footer>
+    </div>
+
+    <div class="toast" id="toast">Mensagem aqui</div>
+
+    <script>
+        const emojis = [
+            { char: '👏🏻' }, { char: '🔥' },
+            { char: '💖' }, { char: '💯' },
+            { char: '🎉' }, { char: '💢' },
+            { char: '👍🏻' }, { char: '😂' },
+            { char: '🌟' }, { char: '💥' }
+        ];
+
+        let clickedEmojis = []; // Armazena apenas a sequência de emojis clicados
+
+        const emojiGrid = document.getElementById('emojiGrid');
+        const emojiOutput = document.getElementById('emojiOutput');
+        const btnTelegram = document.getElementById('btnTelegram');
+        const btnAndroid = document.getElementById('btnAndroid');
+        const btnCopy = document.getElementById('btnCopy');
+
+        // Renderizar emojis
+        emojis.forEach((emoji) => {
+            const btn = document.createElement('button');
+            btn.className = 'emoji-btn';
+            btn.textContent = emoji.char;
+            
+            btn.addEventListener('click', function(e) {
+                // Adiciona o emoji à sequência
+                clickedEmojis.push(emoji.char);
+                updateDisplay();
+                
+                // Efeitos visuais e táteis
+                this.classList.add('active');
+                setTimeout(() => this.classList.remove('active'), 150);
+                createFloatingEmoji(e, emoji.char);
+                if (navigator.vibrate) navigator.vibrate(20);
+            });
+
+            emojiGrid.appendChild(btn);
+        });
+
+        // Atualiza a exibição da sequência
+        function updateDisplay() {
+            if (clickedEmojis.length === 0) {
+                emojiOutput.textContent = "Toque nos emojis acima para começar...";
+                emojiOutput.classList.add('placeholder');
+                btnTelegram.disabled = true;
+                btnAndroid.disabled = true;
+                btnCopy.disabled = true;
+            } else {
+                // Junta os emojis sem espaço, exatamente no modelo 👏🏻💥🌟💯🎉
+                emojiOutput.textContent = clickedEmojis.join('');
+                emojiOutput.classList.remove('placeholder');
+                btnTelegram.disabled = false;
+                btnAndroid.disabled = false;
+                btnCopy.disabled = false;
+            }
+        }
+
+        // Limpar sequência
+        function clearEmojis() {
+            clickedEmojis = [];
+            updateDisplay();
+            showToast('🗑️ Sequência limpa!');
+        }
+
+        // Função para criar emoji flutuante
+        function createFloatingEmoji(event, char) {
+            const rect = event.target.getBoundingClientRect();
+            const floating = document.createElement('div');
+            floating.className = 'floating-emoji';
+            floating.textContent = char;
+            const randomX = (Math.random() - 0.5) * 40;
+            floating.style.left = `${rect.left + rect.width / 2 + randomX}px`;
+            floating.style.top = `${rect.top}px`;
+            document.body.appendChild(floating);
+            setTimeout(() => floating.remove(), 800);
+        }
+
+        // --- FUNÇÕES DE ENVIO (APENAS EMOJIS) ---
+
+        function getEmojiString() {
+            return clickedEmojis.join('');
+        }
+
+        // 1. Enviar para o Telegram (Abre o Telegram com SÓ os emojis)
+        function sendToTelegram() {
+            const text = getEmojiString();
+            const telegramUrl = `https://t.me/share/url?url=&text=${encodeURIComponent(text)}`;
+            window.open(telegramUrl, '_blank');
+        }
+
+        // 2. Compartilhar Nativo do Android (Web Share API)
+        function shareToAndroid() {
+            const text = getEmojiString();
+            if (navigator.share) {
+                navigator.share({
+                    title: 'Sequência de Emojis',
+                    text: text
+                }).catch((error) => console.log('Erro ao compartilhar:', error));
+            } else {
+                copyToClipboard();
+            }
+        }
+
+        // 3. Copiar apenas os emojis para a Área de Transferência
+        function copyToClipboard() {
+            const text = getEmojiString();
+            navigator.clipboard.writeText(text).then(() => {
+                showToast('✅ Emojis copiados! Cole no Telegram.');
+            }).catch(() => {
+                showToast('❌ Erro ao copiar.');
+            });
+        }
+
+        // Função de Toast Notification
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2500);
+        }
+
+        // Simulação de Download Android
+        function downloadAndroid(event) {
+            event.preventDefault();
+            showToast('⏳ Iniciando download do APK...');
+            setTimeout(() => showToast('✅ Download concluído!'), 1500);
+        }
+    </script>
+</body>
+</html>
+```
+
+### 🎯 O que mudou para atender exatamente ao seu pedido:
+
+1. **Apenas Emojis na Saída**: Removi todos os textos, contadores ("x5") e descrições. Agora, ao tocar, o sistema apenas concatena os emojis na ordem exata em que você clicou (ex: `👏🏻👏🏻💥🌟💯🎉`).
+2. **Visualização em Tempo Real**: A caixa central agora mostra os emojis em tamanho grande (`2.2rem`), exatamente como ficarão no Telegram.
+3. **Botões Inteligentes**: Os botões de "Enviar", "Compartilhar" e "Copiar" ficam desativados (cinza) até que você toque em pelo menos um emoji.
+4. **Botão "Limpar Sequência"**: Adicionei um botão vermelho para zerar a sequência e começar uma nova, caso o usuário erre ou queira recomeçar.
+5. **Envio Puro**: Tanto o link do Telegram (`t.me/share`) quanto a API de compartilhamento do Android agora enviam **exclusivamente a string de emojis**, sem nenhuma palavra extra.
+
+Basta salvar como `.html` e testar no seu celular. Ao clicar em "Enviar para o Telegram", ele abrirá o app já com os emojis prontos para serem mandados para qualquer contato ou grupo!
